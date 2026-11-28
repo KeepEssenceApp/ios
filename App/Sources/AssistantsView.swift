@@ -365,7 +365,7 @@ struct ConnectPage: View {
 
             SectionLabel(L("connect.after.title"))
             VStack(alignment: .leading, spacing: 12) {
-                fact(L("connect.after.at", at), L(key("done")))
+                fact(L("connect.after.at", at), p.chat ? L(key("done")) + " " + L("connect.done.result") : L(key("done")))
                 fact(L("connect.after.in_list", L("term.assistant")),
                      L("connect.after.in_list.text", L(p.chat ? "assistant.chat" : "assistant.scheduled"), L("status.state.never")))
                 fact(L("connect.after.next"),

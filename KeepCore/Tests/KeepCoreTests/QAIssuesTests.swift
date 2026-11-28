@@ -207,6 +207,28 @@ final class QAIssuesTests: XCTestCase {
         XCTAssertTrue(next.contains("在「谁做哪一步」里把「缺省深挖助手」选成它"))
         let refused = String(format: try text("connect.fail.refused", "en"), try text("action.refuse", "en"), "Claude")
         XCTAssertEqual(refused, "You pressed “Refuse”: Claude does not connect.")
+        // Success is the call, not the list: an empty list counts, and the three places the core takes candidates from
+        // are named (the deep-dive queue, the latest daily digest's worth list, analysed items not in a digest yet).
+        // The core does not need a digest for a candidate (internal-qa #118, core v1.12.2 listDeepDiveCandidates).
+        let zhResult = try text("connect.done.result", "zh-Hans")
+        XCTAssertTrue(zhResult.contains("没有报错"))
+        XCTAssertTrue(zhResult.contains("这次调用就成功了"))
+        XCTAssertTrue(zhResult.contains("一条都没有也算成功"))
+        XCTAssertTrue(zhResult.contains("深挖队列") && zhResult.contains("最近一份每日摘要") && zhResult.contains("已解读、还没进每日摘要的条目"))
+        let enResult = try text("connect.done.result", "en")
+        XCTAssertTrue(enResult.contains("answers without an error"))
+        XCTAssertTrue(enResult.contains("the call worked, even when the list is empty"))
+        XCTAssertTrue(enResult.contains("the deep-dive queue") && enResult.contains("the latest daily digest") && enResult.contains("not in a daily digest yet"))
+        for key in try connectKeys() {
+            for lang in langs {
+                let s = try text(key, lang)
+                XCTAssertFalse(s.contains("它会说没有") || s.contains("it says there are none") || s.contains("它列出条目就通了") || s.contains("If it lists items, it works"), "\(key) \(lang)")
+            }
+        }
+        // "Has come" only says it connected; no sentence says the assistant came for something.
+        XCTAssertFalse(try text("connect.after.in_list.text", "zh-Hans").contains("取过"))
+        XCTAssertTrue(try text("connect.after.in_list.text", "zh-Hans").contains("不说明某一次调用成功"))
+        XCTAssertTrue(try text("connect.after.in_list.text", "en").contains("not that a call worked"))
         // Nothing says a product is verified, apart from the line that says it is not.
         let catalog = try String(contentsOf: repo.appendingPathComponent("KeepCore/Sources/KeepCore/Resources/Localizable.xcstrings"), encoding: .utf8)
         XCTAssertFalse(catalog.contains("已验证"))

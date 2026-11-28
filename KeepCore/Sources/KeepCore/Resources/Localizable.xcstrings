@@ -738,13 +738,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A row appears with the name you gave it, marked “%@” and the steps it may do, and its status reads “%@”. The name appearing only means you pressed Allow; once it has really come for something, the status changes to when it came."
+            "value": "A row appears with the name you gave it, marked “%@” and the steps it may do, and its status reads “%@”. The name appearing only means you pressed Allow; once it has connected for the first time, the status changes to when it came, which only says it connected, not that a call worked."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "出现你起的名字，写着「%@」和它能干的步骤，状态是「%@」。名字出现，只说明你点过「允许」；它第一次真的来取过一次，状态才变成「某某时间来过」。"
+            "value": "出现你起的名字，写着「%@」和它能干的步骤，状态是「%@」。名字出现，只说明你点过「允许」；它第一次连上来，状态才变成「某某时间来过」，这只说明它连上过，不说明某一次调用成功。"
           }
         }
       }
@@ -925,13 +925,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "KeepEssence is installed in ChatGPT. Use it in a conversation and say “List the items worth a deep dive in KeepEssence.” If it lists items, it works; with no daily digest yet, it says there are none."
+            "value": "KeepEssence is installed in ChatGPT. Use it in a conversation and say “List the items worth a deep dive in KeepEssence.”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 ChatGPT 里装好了 KeepEssence。开一个对话用到它，说「列出 KeepEssence 里最近值得深挖的条目」，它列出条目就通了；还没有每日摘要时，它会说没有。"
+            "value": "在 ChatGPT 里装好了 KeepEssence。开一个对话用到它，说「列出 KeepEssence 里最近值得深挖的条目」。"
           }
         }
       }
@@ -1129,13 +1129,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "KeepEssence is listed under Customize → Connectors. Start a new conversation, choose + at the lower left of the box, then Connectors, turn KeepEssence on, and say “List the items worth a deep dive in KeepEssence.” If it lists items, it works; with no daily digest yet, it says there are none."
+            "value": "KeepEssence is listed under Customize → Connectors. Start a new conversation, choose + at the lower left of the box, then Connectors, turn KeepEssence on, and say “List the items worth a deep dive in KeepEssence.”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Customize → Connectors 里有 KeepEssence。新开一个对话，点输入框左下角的「+」→ Connectors，打开 KeepEssence，对它说「列出 KeepEssence 里最近值得深挖的条目」。它列出条目就通了；还没有每日摘要时，它会说没有。"
+            "value": "Customize → Connectors 里有 KeepEssence。新开一个对话，点输入框左下角的「+」→ Connectors，打开 KeepEssence，对它说「列出 KeepEssence 里最近值得深挖的条目」。"
           }
         }
       }
@@ -1272,6 +1272,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "接入之后，内容会被送到这个助手运行的地方。"
+          }
+        }
+      }
+    },
+    "connect.done.result": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If it answers without an error, and does not say it cannot connect or needs you to sign in again, the call worked, even when the list is empty. How many items there are depends on the deep-dive queue, what is worth a deep dive in the latest daily digest, and analysed items that are not in a daily digest yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它答复了，没有报错，也没有说连不上或要重新授权，这次调用就成功了；一条都没有也算成功。有几条，看深挖队列、最近一份每日摘要里值得深挖的，和已解读、还没进每日摘要的条目。"
           }
         }
       }
@@ -1503,13 +1520,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Typing @ in a conversation offers KeepEssence. Pick it and say “List the items worth a deep dive in KeepEssence.” If it lists items, it works; with no daily digest yet, it says there are none."
+            "value": "Typing @ in a conversation offers KeepEssence. Pick it and say “List the items worth a deep dive in KeepEssence.”"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "对话里输入 @ 能选到 KeepEssence。选上它，说「列出 KeepEssence 里最近值得深挖的条目」，它列出条目就通了；还没有每日摘要时，它会说没有。"
+            "value": "对话里输入 @ 能选到 KeepEssence。选上它，说「列出 KeepEssence 里最近值得深挖的条目」。"
           }
         }
       }

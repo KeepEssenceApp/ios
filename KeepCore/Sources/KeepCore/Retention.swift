@@ -74,13 +74,19 @@ public enum ConnectProducts {
         public let id: String
         public let name: String
         public let steps: Int
+        /// How many `connect.<id>.note.<n>` sentences follow the steps.
+        public let notes: Int
+        /// A chat assistant (deep dives only), as against a scheduled one.
+        public let chat: Bool
     }
 
+    /// Tabs: a product whose steps were read in the vendor's own guide. A tab is not a claim that it
+    /// was connected with a real account, and no sentence calls any of them verified (internal-qa #118).
     public static let verified: [Product] = [
-        Product(id: "claude", name: "Claude", steps: 4),
-        Product(id: "chatgpt", name: "ChatGPT", steps: 4),
-        Product(id: "gemini", name: "Gemini", steps: 4),
-        Product(id: "own", name: "", steps: 3),
+        Product(id: "claude", name: "Claude", steps: 5, notes: 2, chat: true),
+        Product(id: "chatgpt", name: "ChatGPT", steps: 4, notes: 1, chat: true),
+        Product(id: "gemini", name: "Gemini", steps: 4, notes: 1, chat: true),
+        Product(id: "own", name: "", steps: 3, notes: 1, chat: false),
     ]
     public static let unverified: [String] = ["Muse"]
 }

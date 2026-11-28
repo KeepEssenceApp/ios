@@ -170,6 +170,59 @@ final class QAIssuesTests: XCTestCase {
         XCTAssertEqual(String(format: try text("connect.unverified_list", "zh-Hans"), "Muse"), "待验证：Muse。")
     }
 
+    /// QA #118: the connect page names the built-in assistant's work, puts Claude first, says per product what it
+    /// needs (account, who starts, which box), how each end shows it worked and what to do when it did not,
+    /// and never calls a product verified. The sentences quote the interface's own labels, built from them here.
+    func testQA118_theConnectPageSaysWhatEachProductNeedsAndHowToTellItWorked() throws {
+        let langs = ["en", "zh-Hans"]
+        XCTAssertEqual(ConnectProducts.verified.first?.id, "claude")
+        XCTAssertEqual(ConnectProducts.verified.first?.steps, 5)
+        // Every product has all of its sentences, in both languages.
+        for p in ConnectProducts.verified {
+            for lang in langs {
+                for k in ["kind", "for", "starts", "field", "done", "retry"] { XCTAssertFalse(try text("connect.\(p.id).\(k)", lang).isEmpty, "\(p.id).\(k) \(lang)") }
+                for i in 1...p.notes { XCTAssertFalse(try text("connect.\(p.id).note.\(i)", lang).isEmpty) }
+            }
+        }
+        // Each product says its own account, its own starting end and its own box.
+        for k in ["for", "starts", "field"] {
+            for lang in langs { XCTAssertEqual(Set(try ConnectProducts.verified.map { try text("connect.\($0.id).\(k)", lang) }).count, 4, "\(k) \(lang)") }
+        }
+        XCTAssertTrue(try text("connect.claude.field", "en").contains("remote MCP server URL"))
+        XCTAssertTrue(try text("connect.chatgpt.field", "en").contains("Server URL"))
+        XCTAssertTrue(try text("connect.own.starts", "zh-Hans").contains("不是在 KeepEssence 里点"))
+        // Claude's branch: Customize, the authentication choice, the empty request headers, a team plan.
+        XCTAssertTrue(try text("connect.claude.1", "en").contains("Customize → Connectors"))
+        XCTAssertTrue(try text("connect.claude.3", "en").contains("Sign in now"))
+        XCTAssertTrue(try text("connect.claude.3", "en").contains("Request headers"))
+        XCTAssertTrue(try text("connect.claude.note.1", "en").contains("Organization settings → Connectors"))
+        // The entry says what the built-in assistant already does.
+        XCTAssertTrue(try text("assistants.connect_intro", "en").hasPrefix("The built-in assistant already does the analysis and the daily digest"))
+        XCTAssertTrue(try text("assistants.connect_intro", "zh-Hans").hasPrefix("内置助手已经在做解读和每日摘要，不接也能用。"))
+        // The after-sentences are built from labels the interface really has.
+        let list = String(format: try text("connect.after.in_list.text", "en"), try text("assistant.chat", "en"), try text("status.state.never", "en"))
+        XCTAssertTrue(list.contains("marked “Chat”"))
+        XCTAssertTrue(list.contains("reads “Has not come yet”"))
+        let next = String(format: try text("connect.after.next.chat", "zh-Hans"), try text("roles.title", "zh-Hans"), try text("roles.deep_dive", "zh-Hans"))
+        XCTAssertTrue(next.contains("在「谁做哪一步」里把「缺省深挖助手」选成它"))
+        let refused = String(format: try text("connect.fail.refused", "en"), try text("action.refuse", "en"), "Claude")
+        XCTAssertEqual(refused, "You pressed “Refuse”: Claude does not connect.")
+        // Nothing says a product is verified, apart from the line that says it is not.
+        let catalog = try String(contentsOf: repo.appendingPathComponent("KeepCore/Sources/KeepCore/Resources/Localizable.xcstrings"), encoding: .utf8)
+        XCTAssertFalse(catalog.contains("已验证"))
+        for key in try connectKeys() {
+            XCTAssertFalse(try text(key, "en").lowercased().replacingOccurrences(of: "not verified", with: "").contains("verified"), key)
+            XCTAssertFalse(try text(key, "zh-Hans").contains("已验证"), key)
+        }
+    }
+
+    private func connectKeys() throws -> [String] {
+        let url = repo.appendingPathComponent("KeepCore/Sources/KeepCore/Resources/Localizable.xcstrings")
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let strings = try XCTUnwrap(root["strings"] as? [String: Any])
+        return strings.keys.filter { $0.hasPrefix("connect.") }.sorted()
+    }
+
     /// QA #16: with no daily digest the page says when it comes, what it needs and where today's analyses are.
     func testQA16_theEmptyDigestPageSaysWhenAndWhy() throws {
         XCTAssertEqual(DigestEmpty.key(reason: "not_yet_time"), "digest.none.not_yet_time")

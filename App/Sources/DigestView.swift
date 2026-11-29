@@ -32,7 +32,7 @@ struct DigestView: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: String.self) { id in ItemDetailView(itemId: id, onChange: { Task { await load() } }) }
         .modifier(DeepDiveChoice(itemId: $choosing, onQueue: { id in Task { await queue(id) } }, onStart: { diving = DeepDiveTarget(itemId: $0) }))
-        .sheet(item: $diving) { DeepDiveSheet(itemId: $0.itemId).environmentObject(model) }
+        .keepSheet(item: $diving) { DeepDiveSheet(itemId: $0.itemId) }
         .task(id: model.digestDay) { await load() }
     }
 
@@ -69,7 +69,7 @@ struct DigestView: View {
         }
 
         SectionLabel(L("digest.summary"))
-        Text(d.summary).font(Theme.body).foregroundStyle(Theme.text2).lineSpacing(4)
+        Text(d.summary).font(Theme.body).foregroundStyle(Theme.text2).lineSpacing(scaled: Theme.lineSpacing)
 
         if !d.worth.isEmpty {
             SectionLabel(L("digest.worth"))
@@ -111,7 +111,7 @@ struct DigestView: View {
             Text(w.line).font(Theme.body).foregroundStyle(Theme.text2)
             VerdictLabel(verdict: w.verdict ?? .worthDeepDive)
             if w.available != false {
-                HStack(spacing: 8) {
+                FlowButtons {
                     Button(L("term.deep_dive")) { choosing = w.itemId }.buttonStyle(SolidButton(small: true))
                     Button(L("action.not_interested")) { Task { await signal(w.itemId, .notInterested) } }.buttonStyle(QuietButton(small: true))
                     Button(L("action.seen")) { Task { await signal(w.itemId, .seen) } }.buttonStyle(QuietButton(small: true))
@@ -137,7 +137,7 @@ struct DigestView: View {
             if restOpen {
                 ForEach(d.rest) { r in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(r.title).font(Theme.secondary).foregroundStyle(Theme.text2).lineLimit(1)
+                        Text(r.title).font(Theme.secondary).foregroundStyle(Theme.text2).lineLimit(scaled: 1)
                         Spacer()
                         if r.canRestore == true {
                             Button(L("action.restore")) { Task { await restore(r) } }.buttonStyle(TextLink())

@@ -145,14 +145,88 @@ public enum Theme {
         public static let caption: CGFloat = 13
     }
 
-    public static let display = Font.system(size: Size.display, weight: .bold)
-    public static let title = Font.system(size: Size.title, weight: .semibold)
-    public static let subtitle = Font.system(size: Size.subtitle, weight: .semibold)
-    public static let item = Font.system(size: Size.item, weight: .semibold)
-    public static let body = Font.system(size: Size.body)
-    public static let bodyStrong = Font.system(size: Size.body, weight: .semibold)
-    public static let secondary = Font.system(size: Size.secondary)
-    public static let caption = Font.system(size: Size.caption)
+    /// A text style: a size of `Size` with its weight and design. A view writes `.font(Theme.body)` and
+    /// gets the system font at that size times the reading scale of its environment (`ReadingScale`), so
+    /// no view names a size of its own and all of them grow and shrink together.
+    public struct TextStyle: Equatable, Sendable {
+        /// The size at the standard scale, in points.
+        public var size: CGFloat
+        public var weight: Font.Weight?
+        public var design: Font.Design?
+        /// The scales this text follows; outside them it stays at the nearer end. Most text follows all of
+        /// them. Text in a place of fixed width stops growing at `ReadingScale.fixedWidthLimit`, and the
+        /// name that is part of the logo follows none (`fixed`).
+        public var follows: ClosedRange<Double>
+
+        public init(size: CGFloat, weight: Font.Weight? = nil, design: Font.Design? = nil,
+                    follows: ClosedRange<Double> = ReadingScale.smallest...ReadingScale.largest) {
+            self.size = size
+            self.weight = weight
+            self.design = design
+            self.follows = follows
+        }
+
+        public func weight(_ weight: Font.Weight) -> TextStyle {
+            var s = self
+            s.weight = weight
+            return s
+        }
+
+        public func monospaced() -> TextStyle {
+            var s = self
+            s.design = .monospaced
+            return s
+        }
+
+        /// The same style, growing no further than `limit`.
+        public func limited(to limit: Double) -> TextStyle {
+            var s = self
+            s.follows = min(follows.lowerBound, limit)...limit
+            return s
+        }
+
+        /// The same style at the standard scale whatever the reading size.
+        public func fixed() -> TextStyle {
+            var s = self
+            s.follows = ReadingScale.standard...ReadingScale.standard
+            return s
+        }
+
+        /// The scale this text is drawn at when its environment asks for `scale`.
+        public func factor(at scale: Double) -> CGFloat { CGFloat(min(max(scale, follows.lowerBound), follows.upperBound)) }
+
+        /// The size in points at `scale`.
+        public func size(at scale: Double) -> CGFloat { size * factor(at: scale) }
+
+        /// The system font at `scale`. At 1 it is the font this style has always been.
+        public func font(at scale: Double) -> Font { .system(size: size(at: scale), weight: weight, design: design) }
+    }
+
+    public static let display = TextStyle(size: Size.display, weight: .bold)
+    public static let title = TextStyle(size: Size.title, weight: .semibold)
+    public static let subtitle = TextStyle(size: Size.subtitle, weight: .semibold)
+    public static let item = TextStyle(size: Size.item, weight: .semibold)
+    public static let body = TextStyle(size: Size.body)
+    public static let bodyStrong = TextStyle(size: Size.body, weight: .semibold)
+    public static let secondary = TextStyle(size: Size.secondary)
+    public static let caption = TextStyle(size: Size.caption)
+    /// The name under each of the four entries. The four share the width of the window, so it stops
+    /// growing where the longest name still fits.
+    public static let tab = TextStyle(size: 11).limited(to: ReadingScale.fixedWidthLimit)
+
+    /// The name beside the mark. It is part of the logo, as the mark is, and keeps its size.
+    public static func brand(size: CGFloat) -> TextStyle { TextStyle(size: size, weight: .bold).fixed() }
+
+    /// The space between the lines of running text, at the standard scale.
+    public static let lineSpacing: CGFloat = 4
+
+    /// How many lines a text limited to `lines` lines at the standard scale may take at `scale`: the same
+    /// at the standard scale and below, and in proportion above it, rounded up (one line is two from the
+    /// first step above the standard to the largest).
+    public static func lines(_ lines: Int, at scale: Double) -> Int {
+        guard scale > ReadingScale.standard else { return lines }
+        return Int((Double(lines) * scale).rounded(.up))
+    }
 
     private static func rgb(_ hex: UInt32) -> (Double, Double, Double) {
         (Double((hex >> 16) & 0xFF) / 255, Double((hex >> 8) & 0xFF) / 255, Double(hex & 0xFF) / 255)
@@ -170,4 +244,51 @@ public enum Theme {
         return Color(red: r, green: g, blue: b)
         #endif
     }
+}
+
+// MARK: the reading scale in a view
+
+private struct ReadingScaleKey: EnvironmentKey {
+    static let defaultValue: Double = ReadingScale.standard
+}
+
+public extension EnvironmentValues {
+    /// How large this part of the interface draws its text (`ReadingScale`). 1 unless a view above set it.
+    var readingScale: Double {
+        get { self[ReadingScaleKey.self] }
+        set { self[ReadingScaleKey.self] = newValue }
+    }
+}
+
+private struct ScaledFont: ViewModifier {
+    @Environment(\.readingScale) private var scale
+    let style: Theme.TextStyle
+
+    func body(content: Content) -> some View { content.font(style.font(at: scale)) }
+}
+
+private struct ScaledLineSpacing: ViewModifier {
+    @Environment(\.readingScale) private var scale
+    let points: CGFloat
+
+    func body(content: Content) -> some View { content.lineSpacing(points * CGFloat(scale)) }
+}
+
+private struct ScaledLineLimit: ViewModifier {
+    @Environment(\.readingScale) private var scale
+    let lines: Int
+
+    func body(content: Content) -> some View { content.lineLimit(Theme.lines(lines, at: scale)) }
+}
+
+public extension View {
+    /// The system font of a theme text style, at the reading scale of this view's environment.
+    func font(_ style: Theme.TextStyle) -> some View { modifier(ScaledFont(style: style)) }
+
+    /// Space between lines that grows and shrinks with the text: `points` at the standard scale.
+    func lineSpacing(scaled points: CGFloat) -> some View { modifier(ScaledLineSpacing(points: points)) }
+
+    /// A limit of `lines` lines at the standard scale. Larger text gets more lines in proportion
+    /// (`Theme.lines`), so it shows the words it showed before and is not cut sooner.
+    func lineLimit(scaled lines: Int) -> some View { modifier(ScaledLineLimit(lines: lines)) }
 }

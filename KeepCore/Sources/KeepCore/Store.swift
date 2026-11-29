@@ -131,6 +131,15 @@ public final class KeepStore: @unchecked Sendable {
         return url
     }
 
+    // MARK: reading size
+
+    /// How large the text is drawn on this device, one of `ReadingScale.steps`. Nothing stored is the
+    /// standard, and the standard is stored as nothing. It never leaves the device.
+    public var readingScale: Double {
+        get { ReadingScale.stored(in: defaults) }
+        set { ReadingScale.store(newValue, in: defaults) }
+    }
+
     // MARK: credential
 
     /// Where the credential is kept on this build: `keychain`, or `file` when the keychain refused the shared group.

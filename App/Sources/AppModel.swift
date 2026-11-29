@@ -24,6 +24,8 @@ final class AppModel: ObservableObject {
     @Published var saveFailures: [String] = []
     @Published var queuedCount = 0
     @Published var statusExpanded = false
+    /// How large the text is drawn: 1, unless a hardware keyboard changed it (⌘+, ⌘−, ⌘0). Kept on this device.
+    @Published private(set) var readingScale = ReadingScale.standard
 
     let store = KeepStore.shared
     private(set) var client: APIClient
@@ -35,8 +37,20 @@ final class AppModel: ObservableObject {
         if args.bool(forKey: "KEReset") {
             store.credential = nil
             store.cachedDevice = nil
+            store.readingScale = ReadingScale.standard
         }
         client = store.makeClient()
+        readingScale = store.readingScale
+    }
+
+    // MARK: reading size
+
+    /// One press of a reading-size key. At either end of the steps a further press changes nothing.
+    func changeReadingScale(_ change: ReadingScale.Change) {
+        let next = ReadingScale.apply(change, to: readingScale)
+        guard next != readingScale else { return }
+        readingScale = next
+        store.readingScale = next
     }
 
     var tier: Tier { device?.tier ?? .read }

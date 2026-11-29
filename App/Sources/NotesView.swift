@@ -58,10 +58,10 @@ struct NotesView: View {
         .page()
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: String.self) { NoteView(noteId: $0) }
-        .sheet(item: $report) { DeepReadSheet(entry: $0) }
-        .sheet(item: $diving, onDismiss: { Task { await load() } }) { DeepDiveSheet(itemId: $0.itemId).environmentObject(model) }
-        .sheet(item: $pasting) { e in PasteSheet(entry: e, onSaved: { Task { await load() } }).environmentObject(model) }
-        .sheet(isPresented: $showCalendar) { CalendarSheet(start: month).environmentObject(model) }
+        .keepSheet(item: $report) { DeepReadSheet(entry: $0) }
+        .keepSheet(item: $diving, onDismiss: { Task { await load() } }) { DeepDiveSheet(itemId: $0.itemId) }
+        .keepSheet(item: $pasting) { e in PasteSheet(entry: e, onSaved: { Task { await load() } }) }
+        .keepSheet(isPresented: $showCalendar) { CalendarSheet(start: month) }
         .task { await load() }
         .task(id: query) {
             guard loaded else { return }
@@ -76,7 +76,7 @@ struct NotesView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(n.title).font(Theme.item).multilineTextAlignment(.leading)
                 if let e = n.excerpt, !e.isEmpty {
-                    Text(e).font(Theme.secondary).foregroundStyle(Theme.text2).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(e).font(Theme.secondary).foregroundStyle(Theme.text2).lineLimit(scaled: 2).multilineTextAlignment(.leading)
                 }
                 Text(KeepDates.time(n.createdAt)).font(Theme.caption).foregroundStyle(Theme.text3)
             }
@@ -137,9 +137,10 @@ struct NotesView: View {
 
 /// Buttons that wrap onto further lines when they do not fit on one.
 struct FlowButtons<Content: View>: View {
+    var spacing: CGFloat = 8
     @ViewBuilder let content: () -> Content
     var body: some View {
-        FlowLayout(spacing: 8) { content() }
+        FlowLayout(spacing: spacing) { content() }
     }
 }
 
@@ -152,7 +153,7 @@ struct FlowLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for (i, p) in place(subviews, width: bounds.width).points.enumerated() {
-            subviews[i].place(at: CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y), proposal: .unspecified)
+            subviews[i].place(at: CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y), proposal: ProposedViewSize(width: bounds.width, height: nil))
         }
     }
 
@@ -160,7 +161,8 @@ struct FlowLayout: Layout {
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, maxX: CGFloat = 0
         var points: [CGPoint] = []
         for s in subviews {
-            let size = s.sizeThatFits(.unspecified)
+            // No wider than the row: a button whose words do not fit on one line of it wraps them.
+            let size = s.sizeThatFits(ProposedViewSize(width: width, height: nil))
             if x > 0 && x + size.width > width {
                 x = 0
                 y += rowHeight + spacing
@@ -187,10 +189,10 @@ struct DeepReadSheet: View {
                 if let r = entry.report {
                     if let a = r.assistant { Text(a.name).font(Theme.caption).foregroundStyle(Theme.text3) }
                     SectionLabel(L("deepread.read"))
-                    Text(r.read).font(Theme.body).lineSpacing(4).textSelection(.enabled)
+                    Text(r.read).font(Theme.body).lineSpacing(scaled: Theme.lineSpacing).textSelection(.enabled)
                     if !r.found.isEmpty {
                         SectionLabel(L("deepread.found"))
-                        Text(r.found).font(Theme.body).lineSpacing(4).textSelection(.enabled)
+                        Text(r.found).font(Theme.body).lineSpacing(scaled: Theme.lineSpacing).textSelection(.enabled)
                     }
                     if !r.questions.isEmpty {
                         SectionLabel(L("deepread.questions"))
@@ -419,11 +421,11 @@ struct MarkdownText: View {
                     Text(inline(b.text)).font(level <= 1 ? Theme.subtitle : Theme.item).padding(.top, 4)
                 case .bullet:
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Rectangle().fill(Theme.text3).frame(width: 4, height: 4).offset(y: -3)
-                        Text(inline(b.text)).font(Theme.body).lineSpacing(4)
+                        Bullet()
+                        Text(inline(b.text)).font(Theme.body).lineSpacing(scaled: Theme.lineSpacing)
                     }
                 case .paragraph:
-                    Text(inline(b.text)).font(Theme.body).lineSpacing(4)
+                    Text(inline(b.text)).font(Theme.body).lineSpacing(scaled: Theme.lineSpacing)
                 }
             }
         }

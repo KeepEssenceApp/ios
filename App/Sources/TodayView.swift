@@ -53,7 +53,7 @@ struct TodayView: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: String.self) { id in ItemDetailView(itemId: id, onChange: { Task { await load() } }) }
         .modifier(DeepDiveChoice(itemId: $choosing, onQueue: { id in Task { await queue(id) } }, onStart: { diving = DeepDiveTarget(itemId: $0) }))
-        .sheet(item: $diving) { DeepDiveSheet(itemId: $0.itemId).environmentObject(model) }
+        .keepSheet(item: $diving) { DeepDiveSheet(itemId: $0.itemId) }
         .task { await load() }
     }
 
@@ -87,7 +87,7 @@ struct TodayView: View {
                 ForEach(handled) { item in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(item.title).font(Theme.secondary).foregroundStyle(Theme.text2).lineLimit(1)
+                            Text(item.title).font(Theme.secondary).foregroundStyle(Theme.text2).lineLimit(scaled: 1)
                             Text(handledWord(item)).font(Theme.caption).foregroundStyle(Theme.text3)
                         }
                         Spacer()
@@ -145,7 +145,7 @@ struct AnalysisCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(ItemMeta.line(item)).font(Theme.caption).foregroundStyle(Theme.text3).lineLimit(1)
+                Text(ItemMeta.line(item)).font(Theme.caption).foregroundStyle(Theme.text3).lineLimit(scaled: 1)
                 Spacer()
                 if let s = item.url, let url = URL(string: s) {
                     Button(L("term.original")) { openURL(url) }.buttonStyle(TextLink())
@@ -158,7 +158,7 @@ struct AnalysisCard: View {
             if let a = item.analysis {
                 AnalysisFields(analysis: a)
                 if !a.unavailable {
-                    HStack(spacing: 8) {
+                    FlowButtons {
                         Button(L("term.deep_dive"), action: onDeepDive).buttonStyle(SolidButton(small: true))
                             .accessibilityIdentifier("action.deepdive")
                         Button(L("action.not_interested")) { onSignal(.notInterested) }.buttonStyle(QuietButton(small: true))
@@ -194,7 +194,7 @@ struct AnalysisFields: View {
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(Array(points.enumerated()), id: \.offset) { _, p in
                                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                    Rectangle().fill(Theme.text3).frame(width: 4, height: 4).offset(y: -3)
+                                    Bullet()
                                     Text(p).font(Theme.body)
                                 }
                             }
@@ -236,7 +236,7 @@ struct WaitingRow: View {
         HStack(alignment: .top, spacing: 10) {
             IncomingShapes(filled: item.stage == "triaged").padding(.top, 5)
             VStack(alignment: .leading, spacing: 3) {
-                Text(item.title).font(Theme.body).foregroundStyle(Theme.text2).lineLimit(2).multilineTextAlignment(.leading)
+                Text(item.title).font(Theme.body).foregroundStyle(Theme.text2).lineLimit(scaled: 2).multilineTextAlignment(.leading)
                 Text(ItemMeta.line(item)).font(Theme.caption).foregroundStyle(Theme.text3)
                 if item.contentUnavailable == true {
                     Text(L("term.unavailable")).font(Theme.caption).foregroundStyle(Theme.text3)

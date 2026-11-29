@@ -210,19 +210,23 @@ final class QAIssuesTests: XCTestCase {
         // Success is the call, not the list: an empty list counts, and the three places the core takes candidates from
         // are named (the deep-dive queue, the latest daily digest's worth list, analysed items not in a digest yet).
         // The core does not need a digest for a candidate (internal-qa #118, core v1.12.2 listDeepDiveCandidates).
+        // And a reply is not a call: an assistant can answer "there are none" in words without asking at all. So the
+        // call counts only when the product shows that the list came back, and a reply alone leaves it unconfirmed;
+        // the sentence does not say "failed" and does not send anyone to call details, which not every product shows
+        // (Project's ruling on internal-qa #118, comment 7247842606).
         let zhResult = try text("connect.done.result", "zh-Hans")
-        XCTAssertTrue(zhResult.contains("没有报错"))
-        XCTAssertTrue(zhResult.contains("这次调用就成功了"))
-        XCTAssertTrue(zhResult.contains("一条都没有也算成功"))
+        XCTAssertTrue(zhResult.hasPrefix("如果产品显示 KeepEssence 已成功返回候选列表，这次调用就成功了。返回空列表也算成功。只看到助手的文字答复时，这次调用仍未确认。"))
         XCTAssertTrue(zhResult.contains("深挖队列") && zhResult.contains("最近一份每日摘要") && zhResult.contains("已解读、还没进每日摘要的条目"))
         let enResult = try text("connect.done.result", "en")
-        XCTAssertTrue(enResult.contains("answers without an error"))
-        XCTAssertTrue(enResult.contains("the call worked, even when the list is empty"))
+        XCTAssertTrue(enResult.hasPrefix("If the product shows that KeepEssence returned a candidate list successfully, the call worked. An empty list counts. If all you see is the assistant's reply, the call is still unconfirmed."))
         XCTAssertTrue(enResult.contains("the deep-dive queue") && enResult.contains("the latest daily digest") && enResult.contains("not in a daily digest yet"))
         for key in try connectKeys() {
             for lang in langs {
                 let s = try text(key, lang)
                 XCTAssertFalse(s.contains("它会说没有") || s.contains("it says there are none") || s.contains("它列出条目就通了") || s.contains("If it lists items, it works"), "\(key) \(lang)")
+                // The sentences that took a reply for a call stay out, and so do the two the ruling rules out.
+                XCTAssertFalse(s.contains("它答复了，没有报错") || s.contains("也没有说连不上或要重新授权") || s.contains("answers without an error") || s.contains("does not say it cannot connect"), "\(key) \(lang)")
+                XCTAssertFalse(s.contains("调用失败") || s.contains("调用详情") || s.lowercased().contains("the call failed") || s.lowercased().contains("call details"), "\(key) \(lang)")
             }
         }
         // "Has come" only says it connected; no sentence says the assistant came for something.

@@ -60,7 +60,7 @@ xcodebuild test -project KeepEssence.xcodeproj -scheme KeepEssence \
   -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.0' -derivedDataPath build/dd
 ```
 
-这一条会把单元测试在模拟器里再跑一遍，加上三个界面测试：登录 → 今天 → 做动作 → 读每日摘要；批准一个短码；从 Safari 分享存入。
+这一条会把单元测试在模拟器里再跑一遍，加上界面测试：登录 → 今天 → 做动作 → 读每日摘要；批准一个短码；从 Safari 分享存入；用键盘改阅读字号（`ReadingSizeUITests`，两个用例，开头各自把假核心重置一次）。
 
 要截图、换语言，加环境变量（前缀 `TEST_RUNNER_`）：
 
@@ -109,6 +109,21 @@ xcrun devicectl device install app --device <设备编号> \
 - 文案只有一份：`scripts/strings.py` 里的表（中、英），生成 `KeepCore/Sources/KeepCore/Resources/Localizable.xcstrings`。词取自 spec 的 `design/terms.md`。语言跟系统走。
 - 存入完的那一句话（已存入、之前存过了、排着队、没存入的原因、像密码的那一问）不在表里，由核心给；离线时用 `GET /v1/meta` 缓存下来的那一份。
 - 颜色、圆角、字号只在 `KeepCore/Sources/KeepCore/Theme.swift`，和 spec 的 `design/tokens.css` 一一对应，有测试比对。
+
+## 阅读字号
+
+接了硬件键盘时（在 Apple Silicon 的 Mac 上以兼容方式运行这个 iPhone 包，就是这种情况），App 在前台可以用键盘改字号：
+
+| 按键 | 作用 |
+|---|---|
+| ⌘+（常见键盘上加号要按 ⇧，所以 ⌘⇧= 和 ⌘= 都算） | 放大一档 |
+| ⌘− | 缩小一档 |
+| ⌘0 | 回到标准字号 |
+
+- 档位是 `ReadingScale.steps`：×0.8、0.9、**1.0**、1.1、1.25、1.4、1.6、1.8、2.0，相邻两档差 10% 到 15%。×1.0 是 `Theme.Size` 里的字号，也就是 tokens.css 的手机档，每台设备都从它开始。到头以后再按不变。
+- 选的档位只存在这台设备上（App Group 的设置），下次打开还在；不上服务器，不跨设备。没有键盘的手机按不到这些键，界面和字号不变。分享扩展不跟，一直是标准字号。
+- 视图里只写 `.font(Theme.body)` 这样的主题文字样式，不自己写字号。行距写 `.lineSpacing(scaled:)`，行数上限写 `.lineLimit(scaled:)`（按标准字号数行，放大后按比例多给几行，不会更早出现「…」）。弹层用 `keepSheet`，不直接写 `sheet`：弹层开着时底下的页面收不到键，所以每个弹层自己带着这几个键。这几条都有读源码的测试（`ReadingSizeSourceTests`）。
+- 两处不跟到 ×2.0：四个入口下面的名字和大月历的日期数字，宽度是固定的，放大到 ×1.5 为止；登录页标志旁边的字标是标志的一部分，不变。系统自己画的字（导航栏标题和按钮、确认框、菜单）不跟。
 
 ## 踩过的坑
 

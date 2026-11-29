@@ -77,7 +77,7 @@ struct SignInView: View {
                     if digits != new { code = digits }
                     if digits.count == 6 { Task { await signIn() } }
                 }
-            HStack(spacing: 16) {
+            FlowButtons(spacing: 16) {
                 Button(L("signin.other_email")) {
                     codeSent = false
                     code = ""

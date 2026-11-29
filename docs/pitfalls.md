@@ -60,6 +60,20 @@
 - **KeepCore 的单元测试在 CI 里跑两遍**：一遍是 macOS 上的 `swift test`，一遍在模拟器那一步里（`KeepEssence` 方案的 test 动作带着 `KeepCore/KeepCoreTests` 和 UI 测试，2026-11-28 的跑法是 iPhone 17 Pro、iOS 26.5）。所以 ImageIO 这类「系统能不能数出帧」的行为，CI 的模拟器那遍已经在 iOS 上核了，不要只看 macOS 那遍；要在本机提前核，就在 `KeepCore/` 里 `xcodebuild test -scheme KeepCore -destination "platform=iOS Simulator,id=<新建的>" -only-testing:KeepCoreTests/ImageNoticeTests`。测试里的编造图在 `SyntheticAnimations.swift`：系统不一定能写 WebP（`canEncodeWebP`），所以 WebP 和 APNG 都是逐字节拼出来的。
 - **模拟器那一步的退出状态是 `grep` 的**（`xcodebuild … | grep -E …`），所以那一步绿不等于 UI 测试都过：`testShareFromSafari` 在 `main` 上本来就失败（ios#4 要修的是这个退出状态），要看日志里每个 `Test Case` 的结果。
 
+## 阅读字号和键盘（internal-qa #5）
+
+载体：模拟器（iPhone 17 Pro / iOS 26.0，iPhone 17e / iOS 27.0，Xcode 27.2，按键由 XCUITest 的 `typeKey` 发出）。**没有验过的：在 Mac 上以兼容方式运行（这台 Mac 上没有装、没有跑这个包的任何构建）、真键盘、数字小键盘、非美式键盘布局、带键盘的真 iPhone。**
+
+- **SwiftUI 的 App 生命周期不认 `NSPrincipalClass`**（模拟器）。Info.plist 里写了 `UIApplication` 的子类，`UIApplication.shared` 仍然不是它（调试断言当场崩）。所以不能靠「应用对象在每条响应链的末端」来收键。
+- **`UIApplicationDelegateAdaptor` 给的代理收不到键**（模拟器）。在它上面重写 `keyCommands`，页面上、输入框里、弹层里按 ⌘= 都没有反应：它不在响应链上。
+- **SwiftUI 的 `keyboardShortcut` 挂在根视图的隐藏按钮上：页面上和正在输入时都收得到（不会往输入框里打字），弹层一开就收不到了**（模拟器）。所以根视图和每个弹层各带一份（`readingSize(_:)`、`keepSheet`）。系统的确认框、菜单在最上面时仍然收不到，没有处理。
+- 没有走菜单栏（SwiftUI 的 `.commands` / `UIMenuBuilder`）。Apple 的说法（WWDC21「Qualities of great iPad and iPhone apps on Macs with M1」）：挂在响应者 `keyCommands` 上的快捷键在 Mac 上不出现在菜单栏里，但优先于菜单项的快捷键。另外查到过 `.commands` 加 `keyboardShortcut` 在「Designed for iPad」上崩溃的报告（2022–2023，别人的文章，没有自己复现）。按 ⌘+ 时如果 Mac 的菜单先把键拿走，是要 QA 在兼容运行里看的第一件事。
+- **同一个测试会话里，App 被再次启动以后，发给它的第一个键收不到**（模拟器，XCUITest）。整个会话的第一次启动不受影响；先点一下屏幕、等 4 秒都没用，先发任何一个键就好了。App 自己分不出这两种启动，所以判断是测试工具的现象，不是 App 的；这是判断，没有用真键盘证实。`ReadingSizeUITests` 每次启动后先发一个不是快捷键的 ⌘K。
+- 界面测试量的是屏幕上一行字的高度（行高和字号成正比，系统字体约 1.19 倍）。要量比例，就挑放大到 ×2.0 也不折行的那一行（登录页的服务器那一行）；会折行的只能比大小。
+- **界面测试依赖假核心当时的状态。** 前面的用例把今天的条目处理掉以后，第一张卡片就没有三个按钮了。新的两个用例在 `setUp` 里自己 `POST /__reset`（假核心答 204；测试进程连 `http://127.0.0.1` 是通的）。
+- 行高按比例放，按钮是文字加固定的内边距，所以按钮长高的是文字那一部分，不是整体翻倍。并排的三个按钮放大后一行放不下，改用 `FlowButtons` 折到下一行（标准字号下排法和原来一样）；`FlowLayout` 给子视图的宽度不超过一行，一个按钮自己就比一行宽时在按钮里折行，不会伸出卡片。
+- 标准字号下和改之前对过图（模拟器，同一台、同一个状态栏时间，`main` a106b0f 对这个分支）：登录、每日摘要两张、助手设置、通知、批准短码 6 张逐像素相同；今天两张和笔记两张只有时间的分钟数不同（两次运行隔了 3 分钟）。
+
 ## 主题和 spec 的比较（#107）
 
 - **这条比较在 CI 里从来没真正跑过**（本机，2026-11-28，QA 在 `33804c7` 上复现）。`testThemeMirrorsTheTokens` 找不到旁边的 `spec/design/tokens.css` 就 `XCTSkip`，而 `swift test` 在只有跳过、没有失败时退出 0；CI 只检出本仓，所以一直是绿的。旁边放上 spec 时，旧色表有 18 处不一致。现在 CI 把 spec 钉在 `SPEC_REF` 那一版检出到 `../spec`，并设 `KE_REQUIRE_SPEC=1`：缺 spec 是失败，不是跳过。CI 还单独复制一份只有 `KeepCore` 的目录、不放 spec，确认这时 `swift test` 失败，并且失败信息是「缺 spec」。

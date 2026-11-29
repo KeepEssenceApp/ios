@@ -9,6 +9,7 @@ struct KeepEssenceApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .readingSize(model)
                 .environmentObject(model)
                 .task { await model.bootstrap() }
                 .onChange(of: scenePhase) { _, phase in
@@ -62,7 +63,7 @@ struct MainView: View {
         }
         .page()
         .animation(.easeOut(duration: 0.15), value: model.notice)
-        .sheet(isPresented: $model.statusExpanded) { StatusSheet().environmentObject(model) }
+        .keepSheet(isPresented: $model.statusExpanded) { StatusSheet() }
     }
 }
 
@@ -105,7 +106,9 @@ struct TabBar: View {
                         .accessibilityLabel(L("digest.unread"))
                 }
             }
-            Text(title(tab)).font(.system(size: 11, weight: on ? .semibold : .regular))
+            // One line, and it gives way before it is cut: the name stops growing at 1.5× (`Theme.tab`),
+            // where the longest one still fits a quarter of the narrowest phone.
+            Text(title(tab)).font(Theme.tab.weight(on ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.75)
         }
         .foregroundStyle(on ? Theme.text : Theme.text3)
         .frame(maxWidth: .infinity)

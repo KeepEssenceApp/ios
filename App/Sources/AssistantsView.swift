@@ -277,7 +277,7 @@ struct ConnectPage: View {
             Text(L("connect.intro")).font(Theme.body).foregroundStyle(Theme.text2)
             SectionLabel(L("connect.address"))
             HStack {
-                Text(address ?? "…").font(.system(size: Theme.Size.secondary, design: .monospaced)).textSelection(.enabled)
+                Text(address ?? "…").font(Theme.secondary.monospaced()).textSelection(.enabled)
                     .accessibilityIdentifier("connect.address")
                 Spacer()
                 Button(L("action.copy")) {
@@ -430,8 +430,8 @@ struct DeviceListPage: View {
                     .buttonStyle(.plain)
             }
         }
-        .sheet(item: $asking) { p in
-            ApproveSheet(pending: p, onDone: { Task { await load() } }).environmentObject(model)
+        .keepSheet(item: $asking) { p in
+            ApproveSheet(pending: p, onDone: { Task { await load() } })
         }
         .task { await load() }
     }
@@ -474,7 +474,7 @@ struct ApproveSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text(L("devices.asks", pending.request.deviceName)).font(Theme.subtitle)
-                Text(pending.code).font(.system(size: Theme.Size.title, weight: .semibold, design: .monospaced))
+                Text(pending.code).font(Theme.title.monospaced())
                     .accessibilityIdentifier("approve.code")
                 Text(L("devices.compare")).font(Theme.secondary).foregroundStyle(Theme.text2)
                 SectionLabel(L("devices.tier"))
@@ -610,7 +610,7 @@ struct MyCalendarPage: View {
                 .card(padding: 12)
                 .accessibilityIdentifier("mycalendar.toggle")
                 if s.calendarImage.enabled, let url = s.calendarImage.url {
-                    Text(url).font(.system(size: Theme.Size.caption, design: .monospaced)).textSelection(.enabled).quietBox()
+                    Text(url).font(Theme.caption.monospaced()).textSelection(.enabled).quietBox()
                         .accessibilityIdentifier("mycalendar.url")
                     HStack(spacing: 8) {
                         Button(L("action.copy")) {

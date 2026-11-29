@@ -136,7 +136,7 @@ struct Dot: View {
 struct DotLabel: View {
     let kind: DotKind
     let text: String
-    var font: Font = Theme.secondary
+    var font: Theme.TextStyle = Theme.secondary
     var color: Color = Theme.text2
     var body: some View {
         HStack(spacing: 6) {
@@ -154,6 +154,15 @@ struct VerdictLabel: View {
         case .goodToKnow: DotLabel(kind: .solid, text: L("verdict.good"), color: Theme.text)
         case .skippable: DotLabel(kind: .greyRing, text: L("verdict.skip"))
         }
+    }
+}
+
+/// The small square before a line of a list. It sits on the first line of its text and keeps its
+/// place there as the text grows.
+struct Bullet: View {
+    @Environment(\.readingScale) private var scale
+    var body: some View {
+        Rectangle().fill(Theme.text3).frame(width: 4 * scale, height: 4 * scale).offset(y: -3 * scale)
     }
 }
 
@@ -219,7 +228,7 @@ struct CalendarDots: View {
                     if c.isToday { Rectangle().stroke(Theme.text, lineWidth: 1).frame(width: cell + 6, height: cell + 6) }
                 }
             if numbers {
-                Text("\(c.number)").font(Theme.caption).foregroundStyle(c.opensDigest ? Theme.text : Theme.text3)
+                Text("\(c.number)").font(Theme.caption.limited(to: ReadingScale.fixedWidthLimit)).foregroundStyle(c.opensDigest ? Theme.text : Theme.text3)
             }
         }
         .frame(width: cell + 6)
@@ -599,9 +608,9 @@ struct BrandName: View {
     var size: CGFloat = Theme.Size.display
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: "Keep Essence").font(.system(size: size, weight: .bold)).tracking(size * 0.04)
+            Text(verbatim: "Keep Essence").font(Theme.brand(size: size)).tracking(size * 0.04)
                 .foregroundStyle(Theme.white)
-            Text(verbatim: "精华").font(.system(size: Theme.Size.body, weight: .bold)).tracking(Theme.Size.body * 0.04)
+            Text(verbatim: "精华").font(Theme.brand(size: Theme.Size.body)).tracking(Theme.Size.body * 0.04)
                 .foregroundStyle(Theme.paper.opacity(0.7))
         }
         .accessibilityElement(children: .ignore)

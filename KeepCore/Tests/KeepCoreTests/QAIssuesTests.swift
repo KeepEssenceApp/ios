@@ -170,6 +170,85 @@ final class QAIssuesTests: XCTestCase {
         XCTAssertEqual(String(format: try text("connect.unverified_list", "zh-Hans"), "Muse"), "待验证：Muse。")
     }
 
+    /// QA #118: the connect page names the built-in assistant's work, puts Claude first, says per product what it
+    /// needs (account, who starts, which box), how each end shows it worked and what to do when it did not,
+    /// and never calls a product verified. The sentences quote the interface's own labels, built from them here.
+    func testQA118_theConnectPageSaysWhatEachProductNeedsAndHowToTellItWorked() throws {
+        let langs = ["en", "zh-Hans"]
+        XCTAssertEqual(ConnectProducts.verified.first?.id, "claude")
+        XCTAssertEqual(ConnectProducts.verified.first?.steps, 5)
+        // Every product has all of its sentences, in both languages.
+        for p in ConnectProducts.verified {
+            for lang in langs {
+                for k in ["kind", "for", "starts", "field", "done", "retry"] { XCTAssertFalse(try text("connect.\(p.id).\(k)", lang).isEmpty, "\(p.id).\(k) \(lang)") }
+                for i in 1...p.notes { XCTAssertFalse(try text("connect.\(p.id).note.\(i)", lang).isEmpty) }
+            }
+        }
+        // Each product says its own account, its own starting end and its own box.
+        for k in ["for", "starts", "field"] {
+            for lang in langs { XCTAssertEqual(Set(try ConnectProducts.verified.map { try text("connect.\($0.id).\(k)", lang) }).count, 4, "\(k) \(lang)") }
+        }
+        XCTAssertTrue(try text("connect.claude.field", "en").contains("remote MCP server URL"))
+        XCTAssertTrue(try text("connect.chatgpt.field", "en").contains("Server URL"))
+        XCTAssertTrue(try text("connect.own.starts", "zh-Hans").contains("不是在 KeepEssence 里点"))
+        // Claude's branch: Customize, the authentication choice, the empty request headers, a team plan.
+        XCTAssertTrue(try text("connect.claude.1", "en").contains("Customize → Connectors"))
+        XCTAssertTrue(try text("connect.claude.3", "en").contains("Sign in now"))
+        XCTAssertTrue(try text("connect.claude.3", "en").contains("Request headers"))
+        XCTAssertTrue(try text("connect.claude.note.1", "en").contains("Organization settings → Connectors"))
+        // The entry says what the built-in assistant already does.
+        XCTAssertTrue(try text("assistants.connect_intro", "en").hasPrefix("The built-in assistant already does the analysis and the daily digest"))
+        XCTAssertTrue(try text("assistants.connect_intro", "zh-Hans").hasPrefix("内置助手已经在做解读和每日摘要，不接也能用。"))
+        // The after-sentences are built from labels the interface really has.
+        let list = String(format: try text("connect.after.in_list.text", "en"), try text("assistant.chat", "en"), try text("status.state.never", "en"))
+        XCTAssertTrue(list.contains("marked “Chat”"))
+        XCTAssertTrue(list.contains("reads “Has not come yet”"))
+        let next = String(format: try text("connect.after.next.chat", "zh-Hans"), try text("roles.title", "zh-Hans"), try text("roles.deep_dive", "zh-Hans"))
+        XCTAssertTrue(next.contains("在「谁做哪一步」里把「缺省深挖助手」选成它"))
+        let refused = String(format: try text("connect.fail.refused", "en"), try text("action.refuse", "en"), "Claude")
+        XCTAssertEqual(refused, "You pressed “Refuse”: Claude does not connect.")
+        // Success is the call, not the list: an empty list counts, and the three places the core takes candidates from
+        // are named (the deep-dive queue, the latest daily digest's worth list, analysed items not in a digest yet).
+        // The core does not need a digest for a candidate (internal-qa #118, core v1.12.2 listDeepDiveCandidates).
+        // And a reply is not a call: an assistant can answer "there are none" in words without asking at all. So the
+        // call counts only when the product shows that the list came back, and a reply alone leaves it unconfirmed;
+        // the sentence does not say "failed" and does not send anyone to call details, which not every product shows
+        // (Project's ruling on internal-qa #118, comment 7247842606).
+        let zhResult = try text("connect.done.result", "zh-Hans")
+        XCTAssertTrue(zhResult.hasPrefix("如果产品显示 KeepEssence 已成功返回候选列表，这次调用就成功了。返回空列表也算成功。只看到助手的文字答复时，这次调用仍未确认。"))
+        XCTAssertTrue(zhResult.contains("深挖队列") && zhResult.contains("最近一份每日摘要") && zhResult.contains("已解读、还没进每日摘要的条目"))
+        let enResult = try text("connect.done.result", "en")
+        XCTAssertTrue(enResult.hasPrefix("If the product shows that KeepEssence returned a candidate list successfully, the call worked. An empty list counts. If all you see is the assistant's reply, the call is still unconfirmed."))
+        XCTAssertTrue(enResult.contains("the deep-dive queue") && enResult.contains("the latest daily digest") && enResult.contains("not in a daily digest yet"))
+        for key in try connectKeys() {
+            for lang in langs {
+                let s = try text(key, lang)
+                XCTAssertFalse(s.contains("它会说没有") || s.contains("it says there are none") || s.contains("它列出条目就通了") || s.contains("If it lists items, it works"), "\(key) \(lang)")
+                // The sentences that took a reply for a call stay out, and so do the two the ruling rules out.
+                XCTAssertFalse(s.contains("它答复了，没有报错") || s.contains("也没有说连不上或要重新授权") || s.contains("answers without an error") || s.contains("does not say it cannot connect"), "\(key) \(lang)")
+                XCTAssertFalse(s.contains("调用失败") || s.contains("调用详情") || s.lowercased().contains("the call failed") || s.lowercased().contains("call details"), "\(key) \(lang)")
+            }
+        }
+        // "Has come" only says it connected; no sentence says the assistant came for something.
+        XCTAssertFalse(try text("connect.after.in_list.text", "zh-Hans").contains("取过"))
+        XCTAssertTrue(try text("connect.after.in_list.text", "zh-Hans").contains("不说明某一次调用成功"))
+        XCTAssertTrue(try text("connect.after.in_list.text", "en").contains("not that a call worked"))
+        // Nothing says a product is verified, apart from the line that says it is not.
+        let catalog = try String(contentsOf: repo.appendingPathComponent("KeepCore/Sources/KeepCore/Resources/Localizable.xcstrings"), encoding: .utf8)
+        XCTAssertFalse(catalog.contains("已验证"))
+        for key in try connectKeys() {
+            XCTAssertFalse(try text(key, "en").lowercased().replacingOccurrences(of: "not verified", with: "").contains("verified"), key)
+            XCTAssertFalse(try text(key, "zh-Hans").contains("已验证"), key)
+        }
+    }
+
+    private func connectKeys() throws -> [String] {
+        let url = repo.appendingPathComponent("KeepCore/Sources/KeepCore/Resources/Localizable.xcstrings")
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let strings = try XCTUnwrap(root["strings"] as? [String: Any])
+        return strings.keys.filter { $0.hasPrefix("connect.") }.sorted()
+    }
+
     /// QA #16: with no daily digest the page says when it comes, what it needs and where today's analyses are.
     func testQA16_theEmptyDigestPageSaysWhenAndWhy() throws {
         XCTAssertEqual(DigestEmpty.key(reason: "not_yet_time"), "digest.none.not_yet_time")

@@ -30,6 +30,14 @@ struct AssistantsView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("assistants.\(s.rawValue)")
+                        // Beside the entry (internal-qa #118): nothing has to be connected for the analysis and the daily digest.
+                        if s == .connect {
+                            Text(L("assistants.connect_intro")).font(Theme.secondary).foregroundStyle(Theme.text2)
+                                .padding(.horizontal, 16)
+                                .padding(.bottom, 12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityIdentifier("assistants.connect_intro")
+                        }
                     }
                 }
                 .card(padding: 0)
@@ -264,17 +272,58 @@ struct AssistantPage: View {
 
 // MARK: connect an assistant
 
+/// "Connect an assistant" (internal-qa #118; product/connect.md): what the built-in assistant already
+/// does, then the product, then the address with what that product needs, the steps, and how to tell
+/// it worked on both ends. Nothing here says a product is verified.
 struct ConnectPage: View {
     @EnvironmentObject var model: AppModel
     @State private var address: String?
     @State private var product = "claude"
 
-    // Only products whose steps were checked get a tab; the others are named in one line (rule D13).
+    // Only products whose steps were read in the vendor's guide get a tab; the others are named in one line (rule D13).
     private let products = ConnectProducts.verified
 
     var body: some View {
         SubPage {
-            Text(L("connect.intro")).font(Theme.body).foregroundStyle(Theme.text2)
+            Text(L("assistants.connect_intro")).font(Theme.body).foregroundStyle(Theme.text2)
+                .accessibilityIdentifier("connect.built_in_intro")
+            Button(L("connect.built_in")) { model.tab = .today }
+                .buttonStyle(QuietButton(small: true))
+                .accessibilityIdentifier("connect.keep_top")
+
+            SectionLabel(L("connect.pick"))
+            FlowLayout(spacing: 8) {
+                ForEach(products, id: \.id) { p in
+                    Button(p.id == "own" ? L("connect.own") : p.name) { product = p.id }
+                        .buttonStyle(ProductButton(on: product == p.id))
+                }
+            }
+            if !ConnectProducts.unverified.isEmpty {
+                Text(L("connect.unverified_list", ConnectProducts.unverified.joined(separator: ", ")))
+                    .font(Theme.caption).foregroundStyle(Theme.text3)
+                    .accessibilityIdentifier("connect.unverified")
+            }
+            panel
+        }
+        .task {
+            if let page = await model.run({ try await model.client.listAssistants() }) { address = page.connectUrl }
+        }
+    }
+
+    private var chosen: ConnectProducts.Product { products.first { $0.id == product } ?? products[0] }
+    /// How the product is named in a sentence: its own name, or "your agent".
+    private var at: String { chosen.id == "own" ? L("connect.own.at") : chosen.name }
+
+    private func key(_ suffix: String) -> String { "connect.\(chosen.id).\(suffix)" }
+
+    @ViewBuilder private var panel: some View {
+        let p = chosen
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L(key("kind"))).font(Theme.secondary.weight(.semibold)).foregroundStyle(Theme.text2)
+            if p.id == "claude" {
+                Text(L("connect.first")).font(Theme.body).accessibilityIdentifier("connect.first")
+            }
+
             SectionLabel(L("connect.address"))
             HStack {
                 Text(address ?? "…").font(.system(size: Theme.Size.secondary, design: .monospaced)).textSelection(.enabled)
@@ -289,41 +338,77 @@ struct ConnectPage: View {
             }
             .card(padding: 12)
             Text(L("connect.not_credential")).font(Theme.caption).foregroundStyle(Theme.text3)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(["for", "starts", "field"], id: \.self) { f in fact(L("connect.\(f)"), L(key(f))) }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("connect.needs")
+            if p.chat {
+                Text(L("connect.on_computer")).font(Theme.caption).foregroundStyle(Theme.text3)
+            }
             // Rule D10: say where the content goes.
             Text(L("connect.content_goes")).font(Theme.secondary).foregroundStyle(Theme.text2).quietBox()
 
-            SectionLabel(L("connect.pick"))
-            FlowLayout(spacing: 8) {
-                ForEach(products, id: \.id) { p in
-                    Button(p.id == "own" ? L("connect.own") : p.name) { product = p.id }
-                        .buttonStyle(ProductButton(on: product == p.id))
+            SectionLabel(L("connect.steps"))
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(1...p.steps, id: \.self) { i in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text("\(i)").font(Theme.bodyStrong).monospacedDigit()
+                        Text(L(key("\(i)"))).font(Theme.body)
+                    }
+                }
+                ForEach(Array(0..<p.notes), id: \.self) { i in
+                    Text(L(key("note.\(i + 1)"))).font(Theme.secondary).foregroundStyle(Theme.text2)
                 }
             }
-            if !ConnectProducts.unverified.isEmpty {
-                Text(L("connect.unverified_list", ConnectProducts.unverified.joined(separator: ", ")))
-                    .font(Theme.caption).foregroundStyle(Theme.text3)
-                    .accessibilityIdentifier("connect.unverified")
+            .card()
+
+            SectionLabel(L("connect.after.title"))
+            VStack(alignment: .leading, spacing: 12) {
+                fact(L("connect.after.at", at), p.chat ? L(key("done")) + "\n" + L("connect.done.result") : L(key("done")))
+                fact(L("connect.after.in_list", L("term.assistant")),
+                     L("connect.after.in_list.text", L(p.chat ? "assistant.chat" : "assistant.scheduled"), L("status.state.never")))
+                fact(L("connect.after.next"),
+                     p.chat ? L("connect.after.next.chat", L("roles.title"), L("roles.deep_dive"))
+                            : L("connect.after.next.scheduled", L("roles.title")))
             }
-            steps
-        }
-        .task {
-            if let page = await model.run({ try await model.client.listAssistants() }) { address = page.connectUrl }
+            .card()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("connect.after")
+
+            SectionLabel(L("connect.fail.title"))
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L("connect.fail.gone")).font(Theme.body)
+                Text(L("connect.fail.refused", L("action.refuse"), at)).font(Theme.body)
+                Text(L("connect.fail.tier", L("connect.fail.tier.quote"))).font(Theme.body)
+                Text(L("connect.fail.restart", at, L(key("retry")))).font(Theme.body)
+            }
+            .card()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("connect.failed")
+
+            HStack(spacing: 10) {
+                NavigationLink {
+                    AssistantListPage()
+                        .navigationTitle(L("term.assistant"))
+                        .navigationBarTitleDisplayMode(.inline)
+                } label: { Text(L("connect.back_list")) }
+                    .buttonStyle(QuietButton(small: true))
+                    .accessibilityIdentifier("connect.back")
+                Button(L("connect.built_in")) { model.tab = .today }
+                    .buttonStyle(QuietButton(small: true))
+                    .accessibilityIdentifier("connect.keep")
+            }
         }
     }
 
-    @ViewBuilder private var steps: some View {
-        let p = products.first { $0.id == product } ?? products[0]
-        VStack(alignment: .leading, spacing: 10) {
-            Text(L("connect.\(p.id).kind")).font(Theme.secondary.weight(.semibold)).foregroundStyle(Theme.text2)
-            ForEach(1...p.steps, id: \.self) { i in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text("\(i)").font(Theme.bodyStrong).monospacedDigit()
-                    Text(L("connect.\(p.id).\(i)")).font(Theme.body)
-                }
-            }
-            Text(L("connect.\(p.id).note")).font(Theme.secondary).foregroundStyle(Theme.text2)
+    /// A caption over a sentence.
+    private func fact(_ label: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(Theme.caption).foregroundStyle(Theme.text3)
+            Text(text).font(Theme.body)
         }
-        .card()
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
